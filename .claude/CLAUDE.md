@@ -272,7 +272,7 @@ Cloudflare Images direct upload 방식.
 | DB | Supabase PostgreSQL (dev/prod 동일 인스턴스 — 위 경고 참고) |
 | 이미지 | Cloudflare Images (`imagedelivery.net`) |
 | 백그라운드 작업 | **AWS Lambda + EventBridge** (리전 `ap-northeast-2`). `lambda/telegram-notifier` → 함수 `telegram-todo-notifier` (EventBridge Scheduler `telegram-todo-every-minute`, `rate(1 minutes)`), `lambda/guest-reset` → 함수 `minimoku-guest-reset` (EventBridge 규칙 `minimoku-guest-reset-daily`, `cron(0 19 * * ? *)` = 04:00 KST), `lambda/hoyolab-checkin` → 함수 `minimoku-hoyolab-checkin` (EventBridge 규칙 `minimoku-hoyolab-checkin-daily`, `cron(40 21 * * ? *)` = 06:40 KST). 새 cron 작업도 같은 패턴으로 추가. **GitHub Actions 의 `schedule` 은 쓰지 않는다** — 출석체크를 그걸로 만들었다가 첫 예정 시각보다 **6시간 7분 늦게** 발화했다. 지연 폭을 예측할 수 없어 하루 1회 작업은 날짜를 넘길 위험이 있다 (2026-11-10, `docs/hoyolab-checkin.md`) |
-| Lambda 런타임 | 세 함수 모두 **Node.js 22.x**. guest-reset·telegram-notifier 는 OpenSSL 3.0.x Prisma 엔진 필요 (커밋 `eb47368`), 메모리 256MB / 128MB, 타임아웃 30초. hoyolab-checkin 은 의존성 없음, 128MB, 타임아웃 10분(재시도 포함) |
+| Lambda 런타임 | 세 함수 모두 **Node.js 26.x** (2026-12-02 22.x 에서 올림 — AWS 가 Node 22 지원을 2027-05-30 에 끝낸다는 Health 알림을 받음. 26.x 지원 종료 예정일은 2029-04-30). guest-reset·telegram-notifier 는 OpenSSL 3.0.x Prisma 엔진 필요 (커밋 `eb47368`), 메모리 256MB / 128MB, 타임아웃 30초. hoyolab-checkin 은 의존성 없음, 128MB, 타임아웃 10분(재시도 포함) |
 | AWS CLI | 로컬 프로필 **`minimoku`** (`--profile minimoku`). IAM 사용자 `claude-code` — 인프라·청구·IAM·CloudWatch 읽기 + `lambda:UpdateFunctionCode` + `amplify:UpdateApp` + **EventBridge 규칙 생성·수정과 `lambda:AddPermission`·`UpdateFunctionConfiguration`** (정책 `MinimokuClaudeOps` v4, 2026-11-10 확장 — 리소스는 `minimoku-*`·`telegram-*` 로 제한). 일부러 뺀 것: `lambda:CreateFunction`·`DeleteFunction`·`iam:PassRole` — **함수를 새로 만들거나 지우는 것은 사용자만 한다.** Amplify appId `d30vlh60k6bid7` |
 | CI 배포 자격증명 | GitHub OIDC. 공급자 `token.actions.githubusercontent.com`(대상 `sts.amazonaws.com`) + 역할 `minimoku-github-lambda-deploy`(신뢰 조건 `repo:cornchiplick/minimoku:ref:refs/heads/main`) + 정책 `MinimokuLambdaDeploy`(**함수 ARN 을 하나씩 열거**한다 — Lambda 를 새로 만들면 이 정책에 함수·로그그룹 ARN 을 추가해야 CI 배포가 된다. 빠뜨리면 `AccessDenied`). **레포에 AWS 키 없음.** 2026-10-20 검증 완료 |
 
@@ -294,7 +294,9 @@ Cloudflare Images direct upload 방식.
 1. 루트 `prisma/schema.prisma` 를 `lambda/<job>/prisma/` 로 복사 (이 사본은 gitignore)
 2. `prisma generate` → `tsc` → `dist/`
 3. `dist` + `node_modules` + `prisma` 를 zip
-- gitignore: `lambda/*/dist/`, `lambda/*/*.zip`, `lambda/*/package-lock.json`, `lambda/*/prisma/schema.prisma`
+- gitignore: `lambda/*/dist/`, `lambda/*/*.zip`, `lambda/*/prisma/schema.prisma`
+- `lambda/*/package-lock.json` 은 **커밋한다.** `package` 스크립트가 `npm ci` 로 설치하므로, `package.json` 의존성을 바꾸면
+  `npm install` 로 lock 도 갱신해 같이 커밋해야 CI 가 깨지지 않는다
 - 참고: `lambda/guest-reset/package.json` 의 `package` 스크립트 (clean → 재설치 → build → prune-cli /
   prune-engines → zip). 새 Lambda 는 이 스크립트를 복제하는 것이 가장 빠르다.
 
@@ -305,14 +307,18 @@ Cloudflare Images direct upload 방식.
   2. 압축 해제 **250 MB 초과 → 중단** (하드 리밋). 현재 93 MB
   3. 함수 설정의 `Handler` 에서 유도한 파일이 zip 에 없으면 중단 (`.js`/`.mjs`/`.cjs` 를 모두 찾아본다) — **함수마다 zip 구조가 다르다**:
      guest-reset 은 `index.js` 가 루트, telegram-notifier 는 `dist/` 가 루트 (`Handler=dist/index.handler`), hoyolab-checkin 은 `index.mjs` 가 루트. `package` 스크립트가 이 구조를 만든다
-  4. `libquery_engine-rhel-openssl-3.0.x` 엔진이 없으면 중단 (Node 22 런타임 필수). darwin/windows/1.0.x 엔진이 남아 있으면 경고(용량)
+  4. `libquery_engine-rhel-openssl-3.0.x` 엔진이 없으면 중단 (Lambda 의 Amazon Linux 2023 런타임에 필수). darwin/windows/1.0.x 엔진이 남아 있으면 경고(용량)
 - 업로드 전 현재 코드를 `.previous.zip` 으로 백업 → 문제 시 `npm run rollback`. 업로드 후 `LastUpdateStatus=Successful` 과 SHA256 일치를 확인
 - telegram-notifier 는 배포 후 `lambda/verify.sh` 가 다음 1분 실행의 새 로그 스트림을 기다려 오류를 판정한다. guest-reset 은 하루 1회라
   즉시 검증 불가 → 다음날 04:00 KST 로그 확인
 - **`prisma/schema.prisma` 변경 = 두 Lambda 모두 재배포** (Prisma Client 가 zip 에 포함). CI 는 이를 자동 감지한다
 - **50 MB 를 넘게 되면** 순서대로: ① `prune-cli`/`prune-engines` 대상 추가 → ② S3 경유 업로드(`--s3-bucket`, 버킷·권한 필요, 압축 해제 250 MB 까지)
   → ③ `node_modules` 를 Lambda Layer 로 분리 → ④ 컨테이너 이미지(10 GB). 새 의존성을 추가할 때 zip 크기를 먼저 확인할 것
-- 배포는 코드만 바꾼다. 메모리·타임아웃·환경변수·트리거는 Lambda 설정이며 별도 권한(`UpdateFunctionConfiguration`)이 필요해 콘솔에서 직접 변경
+- 배포는 코드만 바꾼다. 런타임·메모리·타임아웃·환경변수·트리거는 Lambda 설정이라 CI 가 바꾸지 않는다.
+  `claude-code` 에 `UpdateFunctionConfiguration` 권한이 있어 CLI 로 바꿀 수 있다
+  (예: `aws lambda update-function-configuration --profile minimoku --function-name <함수> --runtime nodejs26.x`).
+  런타임을 올릴 때는 telegram-notifier 를 먼저 바꾸고 `bash lambda/verify.sh telegram-todo-notifier <바꾼 시각 epoch ms>` 로
+  다음 1분 실행을 확인한 뒤 나머지를 바꾼다. CI 의 `node-version` 도 같은 버전으로 맞춘다
 - CI 는 `concurrency: deploy-lambda` 로 직렬화된다. 실패한 CI 는 함수에 영향 없음(업로드 전 중단이거나, 업로드 후 검증 실패 시 `.previous.zip` 은 러너에만 남으므로
   **CI 에서의 롤백 = 코드를 `git revert` 해 push** 하거나 로컬에서 `npm run rollback`)
 

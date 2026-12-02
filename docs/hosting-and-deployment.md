@@ -320,7 +320,7 @@ Cost Explorer·Budgets **API 에는 적용되지 않는다** (공식 문서 명�
 **B안 — GitHub Actions (`.github/workflows/deploy-lambda.yml`)**
 - 트리거: `main` push 의 `lambda/**`·`prisma/schema.prisma`·워크플로 파일 변경, 또는 수동(`workflow_dispatch`, 대상 선택).
 - `plan` 잡이 `git diff before..sha` 로 바뀐 함수만 고른다. 공통 파일(schema·deploy.sh·verify.sh·워크플로) 변경 시 둘 다.
-- 각 함수 잡: Node 22 → OIDC 로 역할 `minimoku-github-lambda-deploy` 획득 → `npm run deploy` (로컬과 동일 경로).
+- 각 함수 잡: Node 26 → OIDC 로 역할 `minimoku-github-lambda-deploy` 획득 → `npm run deploy` (로컬과 동일 경로).
 - 레포 변수 `AWS_DEPLOY_ROLE_ARN` = `arn:aws:iam::480415624766:role/minimoku-github-lambda-deploy` 등록 완료 (레포가 PUBLIC 이라
   ARN 을 워크플로에 직접 적지 않음).
 - **IAM 3단계 (공급자·정책·역할)**: 2026-10-20 생성 완료, IAM 조회로 전부 대조 검증함 (공급자 URL·대상·지문, 역할

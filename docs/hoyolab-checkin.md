@@ -8,7 +8,7 @@
 
 | 구성                                        | 위치                                                                                                        |
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Lambda 함수 코드 (의존성 없음, Node 22 ESM) | `lambda/hoyolab-checkin/index.mjs`                                                                          |
+| Lambda 함수 코드 (의존성 없음, Node 26 ESM) | `lambda/hoyolab-checkin/index.mjs`                                                                          |
 | 함수 이름                                   | `minimoku-hoyolab-checkin` (ap-northeast-2)                                                                 |
 | 실행 트리거                                 | EventBridge 규칙 `minimoku-hoyolab-checkin-daily` — `cron(40 21 * * ? *)` (UTC, = 06:40 KST)                |
 | 비밀값                                      | Lambda 환경 변수: `HOYOLAB_COOKIE`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`                                |
@@ -67,7 +67,7 @@ AWS 콘솔 → Lambda → 함수 생성 (리전 **ap-northeast-2 서울**)
 | 항목      | 값                                                                      |
 | --------- | ----------------------------------------------------------------------- |
 | 함수 이름 | `minimoku-hoyolab-checkin`                                              |
-| 런타임    | Node.js 22.x                                                            |
+| 런타임    | Node.js 26.x                                                            |
 | 아키텍처  | x86_64 (기본)                                                           |
 | 실행 역할 | 새 역할 생성 (기본 Lambda 권한) — DB 를 쓰지 않아 추가 권한이 필요 없다 |
 
