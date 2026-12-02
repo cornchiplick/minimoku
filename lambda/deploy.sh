@@ -57,7 +57,7 @@ log "핸들러 확인: $HANDLER → $HANDLER_FILE"
 # 엔진이 없는 것이 정상이므로, 무조건 요구하면 멀쩡한 배포가 막힌다
 if grep -q '^node_modules/@prisma/client/' <<< "$ZIP_LIST"; then
   grep -q 'libquery_engine-rhel-openssl-3.0.x' <<< "$ZIP_LIST" || \
-    fail "rhel-openssl-3.0.x Prisma 엔진이 없습니다. Node 22 Lambda 에서 실행 불가 — schema.prisma binaryTargets 와 prune-engines 확인"
+    fail "rhel-openssl-3.0.x Prisma 엔진이 없습니다. Lambda(Amazon Linux 2023, OpenSSL 3) 에서 실행 불가 — schema.prisma binaryTargets 와 prune-engines 확인"
   EXTRA=$(grep -cE 'engine-(darwin|windows|debian)|rhel-openssl-1\.0\.x' <<< "$ZIP_LIST" || true)
   [ "$EXTRA" = "0" ] || log "⚠ 불필요한 Prisma 엔진 ${EXTRA}개 포함 (darwin/windows/debian/1.0.x) — prune-engines 확인"
 else

@@ -1,7 +1,7 @@
 // 붕괴: 스타레일 HoYoLAB 일일 출석체크 Lambda
 // EventBridge 가 매일 06:40 KST(= UTC 21:40)에 트리거한다. 출석 리셋이 UTC+8 자정(KST 01:00)이라 그 뒤에 돈다.
 //
-// 의존성이 없다 — Node 22 의 내장 fetch 만 쓴다. 그래서 빌드도, node_modules 도 없이 이 파일 하나가 곧 zip 이다.
+// 의존성이 없다 — Node 내장 fetch 만 쓴다. 그래서 빌드도, node_modules 도 없이 이 파일 하나가 곧 zip 이다.
 // (다른 두 Lambda 는 Prisma 때문에 27MB 인데 이건 수 KB 다)
 //
 // 환경변수 (Lambda 콘솔 → 구성 → 환경 변수)
